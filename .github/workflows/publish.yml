@@ -27,8 +27,26 @@ jobs:
       - name: Build package
         run: uv build
 
+      # A transient upload.pypi.org connect timeout failed the v0.14.0 release
+      # during the OIDC handshake, before any file was uploaded. Retry once
+      # rather than leave a tagged release unpublished. The retry sets
+      # skip-existing so a first attempt that uploaded SOME files (e.g. the
+      # wheel but not the sdist) can't wedge the second on "already exists";
+      # the first attempt stays strict so a genuine duplicate still fails loud.
       - name: Publish to PyPI
+        id: pypi
+        continue-on-error: true
         uses: pypa/gh-action-pypi-publish@release/v1
+
+      - name: Back off before retry
+        if: steps.pypi.outcome == 'failure'
+        run: sleep 30
+
+      - name: Publish to PyPI (retry)
+        if: steps.pypi.outcome == 'failure'
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          skip-existing: true
 
   publish-registry:
     needs: publish
@@ -49,7 +67,9 @@ jobs:
 
       - name: Install mcp-publisher
         run: |
-          curl -L "https://github.com/modelcontextprotocol/registry/releases/latest/download/mcp-publisher_$(uname -s | tr '[:upper:]' '[:lower:]')_$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/').tar.gz" | tar xz mcp-publisher
+          curl -L --retry 3 --retry-delay 5 --retry-all-errors --fail \
+            "https://github.com/modelcontextprotocol/registry/releases/latest/download/mcp-publisher_$(uname -s | tr '[:upper:]' '[:lower:]')_$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/').tar.gz" \
+            | tar xz mcp-publisher
 
       - name: Authenticate to MCP Registry
         run: ./mcp-publisher login github-oidc
