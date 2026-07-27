@@ -176,12 +176,13 @@ All tools return a JSON object. Lookups that miss return `{"error": "not_found",
 |------|-----------|---------|
 | `get_weapon` | `name`, `tier?` | Weapon record incl. precomputed DPS line, on-hit `effects`, and weapon-class `sets`; `{matches:[...]}` if `tier` omitted and several tiers match |
 | `get_item` | `name` | Item record: effects, tags, `archetype`, `frozen_stat` |
-| `get_character` | `name` | Character kit: `wanted_tags`, `banned_item_groups`, `flat_bonuses`, `gain_modifiers`, `special_effects` |
+| `get_character` | `name` | Character kit: `wanted_tags`, `banned_item_groups`, `flat_bonuses`, `gain_modifiers`, `special_effects`, `class_bonuses`, `starting_weapon_pool` |
 | `get_weapon_class_set` | `class_name` | Weapon-**class** set bonuses (Blade, Gun, Elemental, …), by equipped count |
 | `loadout_set_bonuses` | `weapon_names` | Per-class set progress across a whole loadout: equipped count, active bonuses, and next threshold |
 | `list_weapons` | `scaling_stat?`, `tier?` | `{weapons:[...]}` filtered summaries |
 | `list_items` | `tag?`, `scaling_stat?`, `archetype?`, `tier?` | `{items:[...]}` filtered summaries |
-| `get_filter_options` | — | Valid filter values in the dataset: item tags, archetypes, scaling stats, tiers, and weapon-class names |
+| `list_characters` | `scaling_stat?`, `wanted_tag?`, `banned_item_group?`, `special_effect?`, `class_bonus_set?`, `can_start_with?`, `detail?` | `{characters:[...]}` — **full records**, not summaries (see below) |
+| `get_filter_options` | — | Valid filter values in the dataset: item tags, archetypes, scaling stats, tiers, weapon-class names, enemy abilities / attack kinds / zones, and the character filter vocabularies |
 | `weapon_dps` | `name`, `tier`, `stats` | Realized DPS at the given stats, with breakdown |
 | `compare_weapons` | `names_with_tiers`, `stats` | `{ranking:[...]}` sorted by DPS descending |
 | `compare_merge_paths` | `weapon_name`, `path_a`, `path_b` | Winner or crossover RD for two merge paths (lists of tiers) |
@@ -190,6 +191,26 @@ All tools return a JSON object. Lookups that miss return `{"error": "not_found",
 | `evaluate_item_for_build` | `item_name`, `character_name`, `current_stats` | Per-effect verdict — **live / wasted / harmful** — with reasons, plus a summary |
 | `evaluate_run` | `path?` **or** `run_json?` | One-call post-mortem of a whole Brotato `run.json` save: run context (character, wave, danger), realized stats, weapon-DPS ranking, set progress, and per-item verdicts |
 | `check_dataset_version` | — | `game_version`, `generated_at`, `schema_version` |
+
+**Batch lookups.** `get_weapon`, `get_item` and `get_character` accept `name` as
+either a string or a **list of strings**. A list returns `{"results": [...]}` in
+the order given, each entry a record or its own `not_found` — so detail on
+several entities costs one round-trip, not N.
+
+**`list_characters` returns full records**, unlike `list_weapons` / `list_items`,
+which return summaries. The whole 50-character corpus is only ~7.7K tokens, so a
+survey answers in a single call with no follow-up `get_character`; pass
+`detail="summary"` for `{id, name}` rows instead. Its `scaling_stat` filter is a
+**derived union** — characters have no scaling-stat field — matching a positive
+stat-gain modifier, a positive flat bonus, or a matching `wanted_tag`. Each
+matched record carries a `scaling_match` object naming which signal fired, e.g.
+Engineer `{"gain_pct": 25, "flat": 10, "wanted": true}` vs Technomage
+`{"wanted": true}`, so the derivation is visible rather than asserted.
+Characters *penalised* in that stat are excluded from the match.
+
+`starting_weapon_pool` is the run-start weapon-selection pool, **not** a fixed
+starting weapon: most characters offer a dozen or more, Arms Dealer offers only
+the Pistol, and Beast Master and Bull offer none.
 
 `stats` / `current_stats` are objects keyed by short stat name (e.g. `{"ranged_damage": 7, "max_hp": 65}`).
 `names_with_tiers` is a list of `[name, tier]` pairs. `path_a` / `path_b` are lists of tier numbers.

@@ -352,3 +352,95 @@ def test_compare_merge_paths_tool_accepts_stats():
     # +100 %damage doubles the guaranteed line at every RD in range, so the
     # stats param must be threaded through to move the reported DPS.
     assert with_stats["dps_a_at_range_ends"][0] > baseline["dps_a_at_range_ends"][0]
+
+
+_CHAR_DS = {**DS, "characters": [
+    {"id": "character_engineer", "name": "Engineer", "wanted_tags": ["stat_engineering"],
+     "banned_item_groups": [], "flat_bonuses": [{"stat": "stat_engineering", "value": 10}],
+     "gain_modifiers": [{"stat": "stat_engineering", "pct": 25}], "special_effects": [],
+     "class_bonuses": [{"set_id": "set_tool", "set_name": "Tool", "stat": "damage",
+                        "value": 5}],
+     "starting_weapon_pool": ["Wrench"]},
+    {"id": "character_cyborg", "name": "Cyborg", "wanted_tags": [],
+     "banned_item_groups": ["melee_damage"],
+     "flat_bonuses": [], "gain_modifiers": [{"stat": "stat_engineering", "pct": -75}],
+     "special_effects": ["no_melee_weapons"], "class_bonuses": [],
+     "starting_weapon_pool": []},
+]}
+
+
+def test_list_characters_tool_registered():
+    assert "list_characters" in {t.name for t in _tool_list(build_server(_CHAR_DS))}
+
+
+def test_list_characters_tool_filters_by_scaling_stat():
+    result = asyncio.run(_call(build_server(_CHAR_DS), "list_characters",
+                               scaling_stat="stat_engineering"))
+    assert [c["name"] for c in result["characters"]] == ["Engineer"]
+    assert result["characters"][0]["scaling_match"]["gain_pct"] == 25
+
+
+def test_list_characters_tool_unfiltered_returns_full_records():
+    result = asyncio.run(_call(build_server(_CHAR_DS), "list_characters"))
+    assert len(result["characters"]) == 2
+    assert result["characters"][0]["starting_weapon_pool"] == ["Wrench"]
+
+
+def test_list_characters_tool_summary_detail():
+    result = asyncio.run(_call(build_server(_CHAR_DS), "list_characters",
+                               detail="summary"))
+    assert all(set(c) == {"id", "name"} for c in result["characters"])
+
+
+def test_list_characters_tool_unknown_filter_value_is_empty_not_error():
+    result = asyncio.run(_call(build_server(_CHAR_DS), "list_characters",
+                               wanted_tag="stat_nope"))
+    assert result["characters"] == []
+    assert "error" not in result
+
+
+def test_get_filter_options_tool_character_fields():
+    result = asyncio.run(_call(build_server(_CHAR_DS), "get_filter_options"))
+    assert result["character_wanted_tags"] == ["stat_engineering"]
+    assert result["character_banned_item_groups"] == ["melee_damage"]
+    assert result["character_special_effects"] == ["no_melee_weapons"]
+    assert result["character_class_bonus_sets"] == ["Tool"]
+    assert result["character_scaling_stats"] == ["stat_engineering"]
+
+
+def test_get_filter_options_character_starting_weapons():
+    result = asyncio.run(_call(build_server(_CHAR_DS), "get_filter_options"))
+    assert result["character_starting_weapons"] == ["Wrench"]
+
+
+def test_get_weapon_tool_accepts_a_list_of_names():
+    ds = {**DS, "weapons": [*DS["weapons"],
+                            {**DS["weapons"][0], "id": "weapon_smg", "name": "SMG"}]}
+    result = asyncio.run(_call(build_server(ds), "get_weapon",
+                               name=["Minigun", "SMG"], tier=4))
+    assert [r["name"] for r in result["results"]] == ["Minigun", "SMG"]
+
+
+def test_get_weapon_tool_single_name_still_returns_bare_record():
+    result = asyncio.run(_call(build_server(DS), "get_weapon", name="Minigun", tier=4))
+    assert result["name"] == "Minigun"
+    assert "results" not in result
+
+
+def test_get_weapon_tool_batch_partial_miss_does_not_fail_the_call():
+    result = asyncio.run(_call(build_server(DS), "get_weapon",
+                               name=["Minigun", "Nonesuch"], tier=4))
+    assert result["results"][0]["name"] == "Minigun"
+    assert result["results"][1]["error"] == "not_found"
+
+
+def test_get_character_tool_accepts_a_list_of_names():
+    result = asyncio.run(_call(build_server(_CHAR_DS), "get_character",
+                               name=["Engineer", "Cyborg"]))
+    assert [r["name"] for r in result["results"]] == ["Engineer", "Cyborg"]
+
+
+def test_get_item_tool_accepts_a_list_of_names():
+    ds = {**DS, "items": [{"id": "item_a", "name": "A"}, {"id": "item_b", "name": "B"}]}
+    result = asyncio.run(_call(build_server(ds), "get_item", name=["A", "B"]))
+    assert [r["name"] for r in result["results"]] == ["A", "B"]

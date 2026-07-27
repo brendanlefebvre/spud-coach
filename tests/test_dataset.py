@@ -50,6 +50,25 @@ def test_validate_flags_missing_class_bonuses():
     assert any("class_bonuses" in p for p in problems)
 
 
+def test_validate_flags_missing_starting_weapon_pool():
+    ds = dataset.assemble_dataset(
+        game_version="x", generated_at="t", weapons=[], items=[],
+        characters=[{"id": "character_x", "gain_modifiers": [], "class_bonuses": []}],
+        sets=[], enemies=[], zone_1_waves=[])
+    problems = dataset.validate_dataset(ds)
+    assert any("starting_weapon_pool" in p for p in problems)
+
+
+def test_validate_accepts_empty_starting_weapon_pool():
+    # Beast Master and Bull genuinely offer no starting weapon.
+    ds = dataset.assemble_dataset(
+        game_version="x", generated_at="t", weapons=[], items=[],
+        characters=[{"id": "character_bull", "gain_modifiers": [], "class_bonuses": [],
+                     "starting_weapon_pool": [], "source": "base"}],
+        sets=[], enemies=[], zone_1_waves=[])
+    assert dataset.validate_dataset(ds) == []
+
+
 def test_load_missing_dataset_message(tmp_path):
     with pytest.raises(FileNotFoundError, match=re.escape("build_dataset.py")):
         dataset.load_dataset(str(tmp_path / "nope.json"))
@@ -62,8 +81,8 @@ def _minimal(**over):
     return dataset.assemble_dataset(**base)
 
 
-def test_schema_version_is_7():
-    assert _minimal()["schema_version"] == 7
+def test_schema_version_is_8():
+    assert _minimal()["schema_version"] == 8
 
 
 def test_content_sources_defaults_to_base_when_empty():

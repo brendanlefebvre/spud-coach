@@ -73,9 +73,65 @@ def test_shipped_dataset_is_complete():
     assert any(e["text"] for e in hc["effects"])  # effect text_keys resolved
     rg = query.get_character(ds, "Ranger")
     assert rg["display_name"] == "Ranger"
-    # schema_version 7 = DLC-readiness provenance (per-record `source` + root
-    # `content_sources`) atop the schema-6 stat-aware DPS engine
-    assert ds["schema_version"] == 7
+    # schema_version 8 = character `starting_weapon_pool` atop the schema-7
+    # DLC-readiness provenance (per-record `source` + root `content_sources`)
+    assert ds["schema_version"] == 8
+
+
+@pytest.mark.skipif(not os.path.exists(DATA), reason="dataset not built")
+def test_shipped_character_filters_answer_the_engineering_question():
+    """The question that motivated list_characters, against the real dataset."""
+    from brotato_coach import query
+
+    ds = json.load(open(DATA, encoding="utf-8"))
+    rows = query.list_characters(ds, scaling_stat="stat_engineering")
+    by_name = {r["name"]: r["scaling_match"] for r in rows}
+
+    # three characters, matching via three different signals
+    assert set(by_name) == {"Engineer", "Technomage", "Apprentice"}
+    assert by_name["Engineer"] == {"gain_pct": 25, "flat": 10, "wanted": True}
+    assert by_name["Technomage"] == {"wanted": True}
+    assert by_name["Apprentice"] == {"flat": 1}
+    # Cyborg (-75% gain) and Mage (-50% gain, -100 flat) are anti-scalers
+    assert "Cyborg" not in by_name
+    assert "Mage" not in by_name
+
+
+@pytest.mark.skipif(not os.path.exists(DATA), reason="dataset not built")
+def test_shipped_character_filters_across_every_dimension():
+    from brotato_coach import query
+
+    ds = json.load(open(DATA, encoding="utf-8"))
+
+    def names(**kw):
+        return {r["name"] for r in query.list_characters(ds, **kw)}
+
+    assert names(special_effect="no_melee_weapons") == {"Ranger", "Renegade"}
+    assert names(class_bonus_set="Precise") == {"Crazy"}
+    assert names(banned_item_group="ranged_damage") == {
+        "Brawler", "Gladiator", "Knight", "Mage", "Technomage"}
+    assert names(wanted_tag="stat_lifesteal") == {"Lich", "Masochist", "Sick", "Vampire"}
+    # can_start_with accepts the display name, the slug name, or the id
+    assert names(can_start_with="SMG") == names(can_start_with="Smg") \
+        == names(can_start_with="weapon_smg")
+    assert len(query.list_characters(ds, detail="summary")) == len(ds["characters"])
+
+
+@pytest.mark.skipif(not os.path.exists(DATA), reason="dataset not built")
+def test_shipped_starting_weapon_pools_resolve():
+    ds = json.load(open(DATA, encoding="utf-8"))
+    chars = {c["name"]: c for c in ds["characters"]}
+    weapon_names = {w.get("display_name") or w["name"] for w in ds["weapons"]}
+
+    # every pooled weapon is a real weapon in this dataset
+    for c in ds["characters"]:
+        assert set(c["starting_weapon_pool"]) <= weapon_names, c["name"]
+
+    assert chars["Arms Dealer"]["starting_weapon_pool"] == ["Pistol"]
+    # genuinely weaponless at run start, not a resolution failure
+    assert chars["Beast Master"]["starting_weapon_pool"] == []
+    assert chars["Bull"]["starting_weapon_pool"] == []
+    assert sum(len(c["starting_weapon_pool"]) for c in ds["characters"]) == 654
 
 
 @pytest.mark.skipif(not os.path.exists(DATA), reason="dataset not built")

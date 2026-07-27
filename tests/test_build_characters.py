@@ -116,3 +116,74 @@ def test_non_class_character_has_empty_class_bonuses():
         RANGER_DATA, [EFF_FLAT_RANGE], char_id="c", name="C",
         wanted_tags=[], banned_item_groups=[])
     assert rec["class_bonuses"] == []
+
+
+# starting_weapons is the run-start SELECTION POOL the weapon-selection menu
+# offers (ui/menus/run/weapon_selection.gd:92), not a fixed starting weapon.
+WEAPONS_BY_ID = {
+    "weapon_wrench": {"name": "Wrench", "display_name": "Wrench", "weapon_type": "melee"},
+    "weapon_knife": {"name": "Knife", "display_name": "Knife", "weapon_type": "melee"},
+    "weapon_pistol": {"name": "Pistol", "display_name": "Pistol", "weapon_type": "ranged"},
+    # `name` is the slug-titlecased fallback; `display_name` is the localized
+    # in-game text, and the two diverge for 7 weapons (Smg -> SMG,
+    # Cactus Mace -> Cacti Club, Fighting Stick -> Quarterstaff, ...).
+    "weapon_smg": {"name": "Smg", "display_name": "SMG", "weapon_type": "ranged"},
+}
+
+POOL_DATA = """[gd_resource type="Resource" load_steps=5 format=2]
+[ext_resource path="res://weapons/ranged/pistol/1/pistol_data.tres" type="Resource" id=1]
+[ext_resource path="res://weapons/melee/wrench/1/wrench_data.tres" type="Resource" id=2]
+[ext_resource path="res://weapons/ranged/smg/1/smg_data.tres" type="Resource" id=3]
+[ext_resource path="res://weapons/melee/knife/1/knife_data.tres" type="Resource" id=4]
+[resource]
+tier = 0
+starting_weapons = [ ExtResource( 1 ), ExtResource( 2 ), ExtResource( 3 ), ExtResource( 4 ) ]
+"""
+
+
+def test_starting_weapon_pool_resolves_to_weapon_names():
+    rec = build_character_record(
+        POOL_DATA, [], char_id="c", name="C",
+        wanted_tags=[], banned_item_groups=[], weapons_by_id=WEAPONS_BY_ID)
+    assert set(rec["starting_weapon_pool"]) == {"Pistol", "Wrench", "SMG", "Knife"}
+
+
+def test_starting_weapon_pool_uses_localized_display_name():
+    rec = build_character_record(
+        POOL_DATA, [], char_id="c", name="C",
+        wanted_tags=[], banned_item_groups=[], weapons_by_id=WEAPONS_BY_ID)
+    assert "SMG" in rec["starting_weapon_pool"]
+    assert "Smg" not in rec["starting_weapon_pool"]
+
+
+def test_starting_weapon_pool_orders_melee_before_ranged():
+    # Mirrors item_service.gd:1043 get_ordered_starting_weapons, which the
+    # selection menu applies before display: all melee, then all ranged.
+    rec = build_character_record(
+        POOL_DATA, [], char_id="c", name="C",
+        wanted_tags=[], banned_item_groups=[], weapons_by_id=WEAPONS_BY_ID)
+    assert rec["starting_weapon_pool"] == ["Wrench", "Knife", "Pistol", "SMG"]
+
+
+def test_starting_weapon_pool_skips_unresolvable_reference():
+    data = POOL_DATA.replace("weapons/melee/wrench/1/wrench_data.tres",
+                             "weapons/melee/nonexistent/1/nonexistent_data.tres")
+    rec = build_character_record(
+        data, [], char_id="c", name="C",
+        wanted_tags=[], banned_item_groups=[], weapons_by_id=WEAPONS_BY_ID)
+    assert rec["starting_weapon_pool"] == ["Knife", "Pistol", "SMG"]
+
+
+def test_starting_weapon_pool_empty_when_character_has_none():
+    # Beast Master and Bull genuinely start with no weapon — empty is valid data.
+    rec = build_character_record(
+        RANGER_DATA, [], char_id="c", name="C",
+        wanted_tags=[], banned_item_groups=[], weapons_by_id=WEAPONS_BY_ID)
+    assert rec["starting_weapon_pool"] == []
+
+
+def test_starting_weapon_pool_empty_without_weapon_map():
+    rec = build_character_record(
+        POOL_DATA, [], char_id="c", name="C",
+        wanted_tags=[], banned_item_groups=[])
+    assert rec["starting_weapon_pool"] == []

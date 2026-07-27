@@ -164,6 +164,10 @@ def main(argv=None) -> int:
     ]
     set_names = {s["id"]: s["display_name"] for s in sets}
 
+    # Keyed by tier-agnostic weapon id: name and weapon_type are invariant
+    # across a weapon's four tiers, and a starting-weapon pool is always tier 1.
+    weapons_by_id = {w["id"]: w for w in weapons}
+
     characters = []
     for e in discover.find_character_dirs(args.extracted):
         data_text = _read(e["data_path"])
@@ -173,7 +177,7 @@ def main(argv=None) -> int:
             char_id=e["char_id"], name=e["name"],
             wanted_tags=res.get("wanted_tags", []) or [],
             banned_item_groups=res.get("banned_item_groups", []) or [],
-            tr=tr, set_names=set_names))
+            tr=tr, set_names=set_names, weapons_by_id=weapons_by_id))
 
     enemies = []
     for e in discover.find_enemy_dirs(args.extracted):
