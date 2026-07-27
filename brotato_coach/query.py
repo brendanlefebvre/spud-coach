@@ -83,6 +83,77 @@ def list_weapons(ds: dict, *, scaling_stat=None, tier=None) -> list[dict]:
     return out
 
 
+def _scaling_match(char: dict, stat: str) -> dict | None:
+    """Why this character counts as scaling with `stat` — or None if it doesn't.
+
+    Characters have no `scaling_stat` field. Three different dataset signals
+    answer "scales with engineering" and they disagree, so this reports WHICH
+    fired rather than asserting a verdict: Engineer matches on all three,
+    Technomage on wanted_tags alone, Apprentice on a +1 flat bonus alone.
+    Negative modifiers (Cyborg's -75% engineering gain) never constitute a
+    match; the full record still carries them for a client that cares.
+    """
+    match: dict = {}
+    for mod in char.get("gain_modifiers", []):
+        if mod.get("stat") == stat and (mod.get("pct") or 0) > 0:
+            match["gain_pct"] = mod["pct"]
+    for bonus in char.get("flat_bonuses", []):
+        if bonus.get("stat") == stat and (bonus.get("value") or 0) > 0:
+            match["flat"] = bonus["value"]
+    if stat in char.get("wanted_tags", []):
+        match["wanted"] = True
+    return match or None
+
+
+def _weapon_labels(ds: dict, name: str) -> set[str]:
+    """Every display name a weapon query could mean, for `can_start_with`.
+
+    starting_weapon_pool stores display names, but a client may pass the
+    slug-titlecased `name` ("Smg") or an id ("weapon_smg") instead.
+    """
+    matches = _match(ds.get("weapons", []), name)
+    labels = {m.get("display_name") or m.get("name") for m in matches}
+    return {label for label in labels if label} or {name}
+
+
+def list_characters(ds: dict, *, scaling_stat=None, wanted_tag=None,
+                    banned_item_group=None, special_effect=None,
+                    class_bonus_set=None, can_start_with=None,
+                    detail="full") -> list[dict]:
+    """Filter characters, returning whole records by default.
+
+    Unlike list_weapons/list_items this returns full records, not summaries:
+    the entire 50-character corpus is ~7.7K tokens, so a survey answers in one
+    round-trip instead of fanning out into a get_character per candidate.
+    """
+    start_labels = _weapon_labels(ds, can_start_with) if can_start_with is not None else None
+    out = []
+    for c in ds.get("characters", []):
+        if wanted_tag is not None and wanted_tag not in c.get("wanted_tags", []):
+            continue
+        if banned_item_group is not None and \
+                banned_item_group not in c.get("banned_item_groups", []):
+            continue
+        if special_effect is not None and special_effect not in c.get("special_effects", []):
+            continue
+        if class_bonus_set is not None and class_bonus_set not in \
+                {b.get("set_name") for b in c.get("class_bonuses", [])}:
+            continue
+        if start_labels is not None and \
+                not start_labels & set(c.get("starting_weapon_pool", [])):
+            continue
+        match = _scaling_match(c, scaling_stat) if scaling_stat is not None else None
+        if scaling_stat is not None and match is None:
+            continue
+        if detail == "summary":
+            out.append({"id": c.get("id"), "name": c.get("name")})
+        else:
+            # Copy: scaling_match is per-query, and the loaded dataset is shared
+            # across every request the server handles.
+            out.append({**c, "scaling_match": match} if match else dict(c))
+    return out
+
+
 def list_items(ds: dict, *, tag=None, scaling_stat=None, archetype=None, tier=None) -> list[dict]:
     out = []
     for it in ds["items"]:
