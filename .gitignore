@@ -17,12 +17,12 @@ __pycache__/
 .venv/
 .pytest_cache/
 
-# Derived game-stat dataset — not redistributed; regenerate with build_dataset.py
-# from your own Brotato install (see README).
-data/brotato.json
-
-# Brotato run saves used as coach input — game-derived, never redistributed.
-data/run*.json
+# Everything under data/ is game-derived — the built dataset, run saves used as
+# coach input, and any notes extracted from them. Never redistributed; regenerate
+# with build_dataset.py from your own Brotato install (see README). Ignored as a
+# whole directory rather than by filename so a stray `git add -A` can't stage
+# something new that no pattern happened to cover.
+data/
 
 # Local game-data archives (extraction bundles) — never redistributed.
 *.tar
