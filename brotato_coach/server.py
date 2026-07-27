@@ -29,7 +29,10 @@ mechanics question from memory. Always call the matching tool instead, even
 if the question seems simple or you're confident you already know the
 answer. If no tool seems to fit, call get_filter_options or list_items /
 list_weapons to check what actually exists before concluding something isn't
-present. Call check_dataset_version if you need to confirm which game
+present. For any question about WHICH character suits a build or playstyle,
+call list_characters with a filter — it returns full records in one call, so
+never guess character names one at a time to find candidates. Call
+check_dataset_version if you need to confirm which game
 version these facts are from. Start each session by calling read_me once —
 it explains the dataset's conventions and the assumptions behind every
 precomputed number.
@@ -115,6 +118,47 @@ def build_server(ds: dict) -> FastMCP:
         exact valid values."""
         return _safe(lambda **kw: {"weapons": query.list_weapons(ds, **kw)})(
             scaling_stat=scaling_stat, tier=tier)
+
+    @mcp.tool()
+    def list_characters(scaling_stat: str | None = None,
+                        wanted_tag: str | None = None,
+                        banned_item_group: str | None = None,
+                        special_effect: str | None = None,
+                        class_bonus_set: str | None = None,
+                        can_start_with: str | None = None,
+                        detail: str = "full") -> dict[str, Any]:
+        """Survey characters by what their kit does — 'which character suits an
+        engineering build' in ONE call.
+
+        Returns FULL records (unlike list_weapons/list_items), so no follow-up
+        get_character is needed; `detail="summary"` gives {id, name} rows. No
+        filters returns all 50. Filters are case-sensitive and ANDed; an
+        unmatched value yields an empty list, not an error. Call
+        get_filter_options for valid values.
+
+        - `scaling_stat` — characters that BENEFIT from a stat, e.g.
+          'stat_engineering'. Characters have no scaling-stat field, so this
+          unions three signals: positive stat-gain modifier, positive flat
+          bonus, matching wanted_tag. Matched records gain a `scaling_match`
+          naming which fired, e.g. {"gain_pct": 25, "flat": 10, "wanted": true}
+          — read it, matches are not equal. Characters PENALIZED in that stat
+          are excluded; call unfiltered to see them.
+        - `wanted_tag` — raw wanted_tags, including non-stat tags like
+          'explosive', 'structure', 'xp_gain'.
+        - `banned_item_group` — item groups the character cannot use at all.
+        - `special_effect` — nearest thing to a playstyle filter, e.g.
+          'no_melee_weapons', 'pacifist', 'die_in_one_hit'.
+        - `class_bonus_set` — weapon-class set it has a bonus for, e.g.
+          'Precise'.
+        - `can_start_with` — a weapon name, matched against the run-start
+          selection POOL (most characters offer a dozen or more; Beast Master
+          and Bull offer none).
+        """
+        return _safe(lambda **kw: {"characters": query.list_characters(ds, **kw)})(
+            scaling_stat=scaling_stat, wanted_tag=wanted_tag,
+            banned_item_group=banned_item_group, special_effect=special_effect,
+            class_bonus_set=class_bonus_set, can_start_with=can_start_with,
+            detail=detail)
 
     @mcp.tool()
     def list_items(tag: str | None = None, scaling_stat: str | None = None,
@@ -358,6 +402,7 @@ def build_server(ds: dict) -> FastMCP:
         def _compute() -> dict[str, Any]:
             items = ds.get("items", [])
             weapons = ds.get("weapons", [])
+            chars = ds.get("characters", [])
             return {
                 "item_tags": _uniq(t for it in items for t in it.get("tags", [])),
                 "item_archetypes": _uniq(a for it in items for a in it.get("archetype", [])),
@@ -374,6 +419,25 @@ def build_server(ds: dict) -> FastMCP:
                                       for e in ds.get("enemies", [])),
                 "enemy_appears_in": _uniq(a for e in ds.get("enemies", [])
                                           for a in e.get("appears_in", [])),
+                # Stats a character can be filtered as BENEFITING from: the
+                # union of the three signals list_characters' scaling_stat reads.
+                "character_scaling_stats": _uniq(
+                    [m.get("stat") for c in chars for m in c.get("gain_modifiers", [])]
+                    + [b.get("stat") for c in chars for b in c.get("flat_bonuses", [])]
+                    + [t for c in chars for t in c.get("wanted_tags", [])
+                       if str(t).startswith("stat_")]),
+                "character_wanted_tags": _uniq(t for c in chars
+                                               for t in c.get("wanted_tags", [])),
+                "character_banned_item_groups": _uniq(
+                    b for c in chars for b in c.get("banned_item_groups", [])),
+                "character_special_effects": _uniq(s for c in chars
+                                                   for s in c.get("special_effects", [])),
+                "character_class_bonus_sets": _uniq(
+                    b.get("set_name") for c in chars for b in c.get("class_bonuses", [])),
+                # Not every weapon can start a run — 16 of 62 (Minigun,
+                # Excalibur, Nuclear Launcher, ...) appear in no pool at all.
+                "character_starting_weapons": _uniq(
+                    w for c in chars for w in c.get("starting_weapon_pool", [])),
             }
         return _safe(_compute)()
 
