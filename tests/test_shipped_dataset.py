@@ -73,9 +73,9 @@ def test_shipped_dataset_is_complete():
     assert any(e["text"] for e in hc["effects"])  # effect text_keys resolved
     rg = query.get_character(ds, "Ranger")
     assert rg["display_name"] == "Ranger"
-    # schema_version 7 = DLC-readiness provenance (per-record `source` + root
-    # `content_sources`) atop the schema-6 stat-aware DPS engine
-    assert ds["schema_version"] == 7
+    # schema_version 8 = character `starting_weapon_pool` atop the schema-7
+    # DLC-readiness provenance (per-record `source` + root `content_sources`)
+    assert ds["schema_version"] == 8
 
 
 @pytest.mark.skipif(not os.path.exists(DATA), reason="dataset not built")

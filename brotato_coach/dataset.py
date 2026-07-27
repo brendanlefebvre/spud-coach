@@ -4,7 +4,7 @@ import json
 
 from brotato_coach.builders.mechanics import STAT_MECHANICS
 
-DATASET_VERSION = 7  # was 6 (per-record `source` + root `content_sources`)
+DATASET_VERSION = 8  # was 7 (character `starting_weapon_pool`)
 
 # base_damage and cooldown are calculation-critical: the DPS engine reads them
 # unconditionally, so a weapon without them must fail the build, not a query.
@@ -62,6 +62,11 @@ def validate_dataset(dataset: dict) -> list[str]:
             problems.append(f"character {ch.get('id', '<unknown>')} missing gain_modifiers list")
         if not isinstance(ch.get("class_bonuses"), list):
             problems.append(f"character {ch.get('id', '<unknown>')} missing class_bonuses list")
+        # An EMPTY pool is valid data (Beast Master and Bull start weaponless);
+        # a missing key is a build regression.
+        if not isinstance(ch.get("starting_weapon_pool"), list):
+            problems.append(
+                f"character {ch.get('id', '<unknown>')} missing starting_weapon_pool list")
     problems.extend(
         f"set {st.get('id', '<unknown>')} missing bonuses list"
         for st in dataset.get("sets", [])
