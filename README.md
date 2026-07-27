@@ -172,23 +172,57 @@ for the same reason. Two fixes:
 
 All tools return a JSON object. Lookups that miss return `{"error": "not_found", "did_you_mean": [...]}`.
 
+22 tools. Arguments marked `?` are optional.
+
+### Start here
+
 | Tool | Arguments | Returns |
 |------|-----------|---------|
-| `get_weapon` | `name`, `tier?` | Weapon record incl. precomputed DPS line, on-hit `effects`, and weapon-class `sets`; `{matches:[...]}` if `tier` omitted and several tiers match |
+| `read_me` | — | Session-start primer: how Brotato's core loop works, the source-verified stat mechanics, and what every precomputed field assumes. Call once, before anything else |
+
+### Data lookups
+
+| Tool | Arguments | Returns |
+|------|-----------|---------|
+| `get_weapon` | `name`, `tier?` | Weapon record incl. raw stat-aware fields, on-hit `effects`, and weapon-class `sets`; `{matches:[...]}` if `tier` omitted and several tiers match |
 | `get_item` | `name` | Item record: effects, tags, `archetype`, `frozen_stat` |
 | `get_character` | `name` | Character kit: `wanted_tags`, `banned_item_groups`, `flat_bonuses`, `gain_modifiers`, `special_effects`, `class_bonuses`, `starting_weapon_pool` |
 | `get_weapon_class_set` | `class_name` | Weapon-**class** set bonuses (Blade, Gun, Elemental, …), by equipped count |
-| `loadout_set_bonuses` | `weapon_names` | Per-class set progress across a whole loadout: equipped count, active bonuses, and next threshold |
 | `list_weapons` | `scaling_stat?`, `tier?` | `{weapons:[...]}` filtered summaries |
 | `list_items` | `tag?`, `scaling_stat?`, `archetype?`, `tier?` | `{items:[...]}` filtered summaries |
 | `list_characters` | `scaling_stat?`, `wanted_tag?`, `banned_item_group?`, `special_effect?`, `class_bonus_set?`, `can_start_with?`, `detail?` | `{characters:[...]}` — **full records**, not summaries (see below) |
 | `get_filter_options` | — | Valid filter values in the dataset: item tags, archetypes, scaling stats, tiers, weapon-class names, enemy abilities / attack kinds / zones, and the character filter vocabularies |
-| `weapon_dps` | `name`, `tier`, `stats` | Realized DPS at the given stats, with breakdown |
-| `compare_weapons` | `names_with_tiers`, `stats` | `{ranking:[...]}` sorted by DPS descending |
-| `compare_merge_paths` | `weapon_name`, `path_a`, `path_b` | Winner or crossover RD for two merge paths (lists of tiers) |
+
+### DPS & comparison
+
+| Tool | Arguments | Returns |
+|------|-----------|---------|
+| `weapon_dps` | `name`, `tier`, `stats`, `aoe_enemies_hit?`, `character?`, `weapon_count?`, `engagement_distance?`, `loadout?`, `apply_set_bonuses?` | Realized, stat-aware DPS at your build, split into `base_dps` + `proc_dps`, with a `cadence` breakdown and the `assumptions` baked in |
+| `compare_weapons` | `names_with_tiers`, `stats`, plus the same optional arguments as `weapon_dps` | `{ranking:[...]}` sorted by DPS descending, at one shared stat block |
+| `compare_merge_paths` | `weapon_name`, `path_a`, `path_b`, `stats?` | Winner or `crossover_rd` for two tier-merge paths (lists of tiers) |
+| `stat_gradient` | `weapons`, `stats`, `step?`, `character?`, `aoe_enemies_hit?`, `engagement_distance?` | Which stat to buy next: stats ranked by the DPS gain from `+step` of each. DPS only — survivability is out of scope |
+
+### Build evaluation
+
+| Tool | Arguments | Returns |
+|------|-----------|---------|
+| `evaluate_item_for_build` | `item_name`, `character_name`, `current_stats` | Per-effect verdict — **live / wasted / harmful** — with reasons, plus a summary |
+| `loadout_set_bonuses` | `weapon_names` | Per-class set progress across a whole loadout: equipped count, active bonuses, and next threshold |
 | `explain_stat` | `stat` | Verified stat mechanics: caps, special behavior, neglectable / never-negative flags |
 | `stat_display_value` | `character`, `stat`, `raw_value` | Displayed value after the character's gain modifiers (e.g. Ranger RD 6 → 9) |
-| `evaluate_item_for_build` | `item_name`, `character_name`, `current_stats` | Per-effect verdict — **live / wasted / harmful** — with reasons, plus a summary |
+
+### Bestiary
+
+| Tool | Arguments | Returns |
+|------|-----------|---------|
+| `get_enemy` | `name`, `wave?` | Enemy record: base stats, per-wave stat slopes, attack profile, ability tags. Pass `wave` (1-20) to also resolve `effective` stats at that wave |
+| `list_enemies` | `appears_in?`, `ability?`, `attack_kind?` | `{enemies:[...]}` filtered summaries |
+| `wave_composition` | `wave`, `danger?` | Base-game (Crash Zone) composition for a wave: enemy groups, base counts, first-spawn timing, repeats |
+
+### Run analysis & metadata
+
+| Tool | Arguments | Returns |
+|------|-----------|---------|
 | `evaluate_run` | `path?` **or** `run_json?` | One-call post-mortem of a whole Brotato `run.json` save: run context (character, wave, danger), realized stats, weapon-DPS ranking, set progress, and per-item verdicts |
 | `check_dataset_version` | — | `game_version`, `generated_at`, `schema_version` |
 
