@@ -180,3 +180,50 @@ def test_detail_full_returns_whole_record():
 def test_list_characters_does_not_mutate_the_dataset():
     query.list_characters(CHARS, scaling_stat="stat_engineering")
     assert all("scaling_match" not in c for c in CHARS["characters"])
+
+
+def test_get_weapon_batch_returns_results_in_order():
+    rec = query.get_weapon(DS, ["Shredder", "Wand"])
+    assert len(rec["results"]) == 2
+    assert rec["results"][1]["name"] == "Wand"
+
+
+def test_get_weapon_batch_applies_tier_to_every_name():
+    # Shredder exists only at tiers 3-4, so tier=1 misses it while Wand hits.
+    rec = query.get_weapon(DS, ["Wand", "Shredder"], tier=1)
+    assert rec["results"][0]["name"] == "Wand"
+    assert rec["results"][1]["error"] == "not_found"
+
+
+def test_get_weapon_batch_preserves_per_name_not_found():
+    rec = query.get_weapon(DS, ["Wand", "Nonesuch"], tier=1)
+    assert rec["results"][0]["name"] == "Wand"
+    assert rec["results"][1]["error"] == "not_found"
+    assert "did_you_mean" in rec["results"][1]
+
+
+def test_get_weapon_batch_entry_spanning_tiers_keeps_matches_shape():
+    rec = query.get_weapon(DS, ["Shredder"])
+    assert {m["tier"] for m in rec["results"][0]["matches"]} == {3, 4}
+
+
+def test_get_weapon_single_name_shape_unchanged():
+    assert query.get_weapon(DS, "Wand", tier=1)["name"] == "Wand"
+
+
+def test_get_item_batch():
+    rec = query.get_item(DS, ["Handcuffs", "Lens"])
+    assert [r["name"] for r in rec["results"]] == ["Handcuffs", "Lens"]
+
+
+def test_get_character_batch():
+    rec = query.get_character(CHARS, ["Engineer", "Mage"])
+    assert [r["name"] for r in rec["results"]] == ["Engineer", "Mage"]
+
+
+def test_get_character_single_shape_unchanged():
+    assert query.get_character(CHARS, "Engineer")["name"] == "Engineer"
+
+
+def test_batch_with_empty_list_returns_empty_results():
+    assert query.get_item(DS, [])["results"] == []

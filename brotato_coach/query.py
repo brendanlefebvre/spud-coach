@@ -36,7 +36,19 @@ def _match(records: list[dict], name: str) -> list[dict]:
                        r.get("id", "").lower())]
 
 
-def get_weapon(ds: dict, name: str, tier: int | None = None) -> dict:
+def _batched(lookup, name):
+    """Apply a single-name lookup across a list, or pass a lone name through.
+
+    A batch never fails wholesale: each entry carries its own record or its own
+    not_found + did_you_mean, so one bad name in a list of five doesn't cost the
+    other four a round-trip.
+    """
+    if isinstance(name, (list, tuple)):
+        return {"results": [lookup(n) for n in name]}
+    return lookup(name)
+
+
+def _get_weapon_one(ds: dict, name: str, tier: int | None) -> dict:
     matches = _match(ds["weapons"], name)
     if tier is not None:
         matches = [m for m in matches if m.get("tier") == tier]
@@ -47,6 +59,10 @@ def get_weapon(ds: dict, name: str, tier: int | None = None) -> dict:
     return {"matches": matches}
 
 
+def get_weapon(ds: dict, name: str | list[str], tier: int | None = None) -> dict:
+    return _batched(lambda n: _get_weapon_one(ds, n, tier), name)
+
+
 def _get_one(records: list[dict], name: str) -> dict:
     matches = _match(records, name)
     if not matches:
@@ -54,12 +70,12 @@ def _get_one(records: list[dict], name: str) -> dict:
     return matches[0]
 
 
-def get_item(ds: dict, name: str) -> dict:
-    return _get_one(ds["items"], name)
+def get_item(ds: dict, name: str | list[str]) -> dict:
+    return _batched(lambda n: _get_one(ds["items"], n), name)
 
 
-def get_character(ds: dict, name: str) -> dict:
-    return _get_one(ds["characters"], name)
+def get_character(ds: dict, name: str | list[str]) -> dict:
+    return _batched(lambda n: _get_one(ds["characters"], n), name)
 
 
 def get_set(ds: dict, class_name: str) -> dict:

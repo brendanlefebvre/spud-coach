@@ -411,3 +411,36 @@ def test_get_filter_options_tool_character_fields():
 def test_get_filter_options_character_starting_weapons():
     result = asyncio.run(_call(build_server(_CHAR_DS), "get_filter_options"))
     assert result["character_starting_weapons"] == ["Wrench"]
+
+
+def test_get_weapon_tool_accepts_a_list_of_names():
+    ds = {**DS, "weapons": [*DS["weapons"],
+                            {**DS["weapons"][0], "id": "weapon_smg", "name": "SMG"}]}
+    result = asyncio.run(_call(build_server(ds), "get_weapon",
+                               name=["Minigun", "SMG"], tier=4))
+    assert [r["name"] for r in result["results"]] == ["Minigun", "SMG"]
+
+
+def test_get_weapon_tool_single_name_still_returns_bare_record():
+    result = asyncio.run(_call(build_server(DS), "get_weapon", name="Minigun", tier=4))
+    assert result["name"] == "Minigun"
+    assert "results" not in result
+
+
+def test_get_weapon_tool_batch_partial_miss_does_not_fail_the_call():
+    result = asyncio.run(_call(build_server(DS), "get_weapon",
+                               name=["Minigun", "Nonesuch"], tier=4))
+    assert result["results"][0]["name"] == "Minigun"
+    assert result["results"][1]["error"] == "not_found"
+
+
+def test_get_character_tool_accepts_a_list_of_names():
+    result = asyncio.run(_call(build_server(_CHAR_DS), "get_character",
+                               name=["Engineer", "Cyborg"]))
+    assert [r["name"] for r in result["results"]] == ["Engineer", "Cyborg"]
+
+
+def test_get_item_tool_accepts_a_list_of_names():
+    ds = {**DS, "items": [{"id": "item_a", "name": "A"}, {"id": "item_b", "name": "B"}]}
+    result = asyncio.run(_call(build_server(ds), "get_item", name=["A", "B"]))
+    assert [r["name"] for r in result["results"]] == ["A", "B"]

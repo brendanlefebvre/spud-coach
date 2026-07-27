@@ -57,8 +57,8 @@ def build_server(ds: dict) -> FastMCP:
         return _safe(orientation.read_me_payload)(ds=ds)
 
     @mcp.tool()
-    def get_weapon(name: str, tier: int | None = None) -> dict[str, Any]:
-        """Look up one weapon's full record: base stats, scaling stats, proc
+    def get_weapon(name: str | list[str], tier: int | None = None) -> dict[str, Any]:
+        """Look up a weapon's full record: base stats, scaling stats, proc
         effects, and set membership. For realized DPS at a build's stats, use
         weapon_dps instead — this record's raw fields aren't a DPS number by
         themselves.
@@ -66,23 +66,36 @@ def build_server(ds: dict) -> FastMCP:
         Weapons exist at multiple tiers (1-4). Omit `tier` to get every tier that
         matches (returned as `{"matches": [...]}`); pass `tier` to pin one. On a
         miss, returns `{"error": "not_found", "did_you_mean": [...]}`.
+
+        Pass a LIST of names to batch lookups into one call rather than calling
+        repeatedly: returns `{"results": [...]}` in order, each entry a record
+        or its own not_found. `tier` applies to every name.
         """
         return _safe(query.get_weapon)(ds=ds, name=name, tier=tier)
 
     @mcp.tool()
-    def get_item(name: str) -> dict[str, Any]:
-        """Look up one item's full record: effects, tags, archetype, and
+    def get_item(name: str | list[str]) -> dict[str, Any]:
+        """Look up an item's full record: effects, tags, archetype, and
         frozen_stat. Use for 'what does this item do'. Returns a not_found error
-        with `did_you_mean` suggestions if the name doesn't match."""
+        with `did_you_mean` suggestions if the name doesn't match.
+
+        Pass a LIST of names to batch lookups into one call rather than calling
+        repeatedly: returns `{"results": [...]}` in order, each entry a record
+        or its own not_found."""
         return _safe(query.get_item)(ds=ds, name=name)
 
     @mcp.tool()
-    def get_character(name: str) -> dict[str, Any]:
-        """Look up one character's kit: wanted_tags, banned_item_groups,
+    def get_character(name: str | list[str]) -> dict[str, Any]:
+        """Look up a character's kit: wanted_tags, banned_item_groups,
         flat_bonuses, gain_modifiers (stat-gain multipliers), special_effects,
-        and class_bonuses (conditional per-weapon-set stat bonuses, e.g. Crazy's
-        +100 range to Precise weapons). Use this to know what a character wants
-        and can't use before evaluating a build."""
+        class_bonuses (conditional per-weapon-set stat bonuses, e.g. Crazy's
+        +100 range to Precise weapons), and starting_weapon_pool. Use this to
+        know what a character wants and can't use before evaluating a build.
+
+        Pass a LIST of names to batch lookups into one call rather than calling
+        repeatedly: returns `{"results": [...]}` in order, each entry a record
+        or its own not_found. To FIND candidates rather than look up known
+        ones, use list_characters."""
         return _safe(query.get_character)(ds=ds, name=name)
 
     @mcp.tool()
