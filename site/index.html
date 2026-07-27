@@ -70,10 +70,11 @@
       </ul>
       <h3>Data lookups</h3>
       <ul>
-        <li><code>get_weapon</code> / <code>get_item</code> / <code>get_character</code> — full records: stats, effects, kit</li>
+        <li><code>get_weapon</code> / <code>get_item</code> / <code>get_character</code> — full records: stats, effects, kit. Each accepts a list of names to batch lookups into one call</li>
         <li><code>get_weapon_class_set</code> — set bonuses for a weapon class</li>
         <li><code>list_weapons</code> / <code>list_items</code> — filtered summaries</li>
-        <li><code>get_filter_options</code> — valid filter values (tags, archetypes, tiers, classes)</li>
+        <li><code>list_characters</code> — find characters by scaling stat, wanted tag, banned items, special effect, class bonus or starting weapon; returns full records</li>
+        <li><code>get_filter_options</code> — valid filter values (tags, archetypes, tiers, classes, character vocabularies)</li>
       </ul>
       <h3>DPS &amp; comparison</h3>
       <ul>
