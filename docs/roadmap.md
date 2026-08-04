@@ -30,6 +30,12 @@ a full stat block plus a `loadout` for set-bonus reasoning (see
 
 ## Bigger build
 
+- **Migrate to the MCP Python SDK 2.0 API** — mcp 2.0.0 (2026-07-28) is a
+  breaking major that removed `mcp.server.fastmcp` and replaced the `FastMCP`
+  server class with `MCPServer` (`mcp.server.mcpserver`). v0.14.1 pins
+  `mcp<2` as a stopgap to keep `uvx spudcoach` working on 1.29.0 (the last
+  1.x, still shipping fastmcp). The real fix is porting `server.py` to the
+  2.0 `MCPServer` API and lifting the ceiling; do it before 1.x goes EOL.
 - **Wire achievements into the dataset** — the achievement/challenge builder
   (`brotato_coach/builders/achievements.py`) and its gather script
   (`tools/gather_achievements.py`) are merged (#12) as prep, but nothing in
